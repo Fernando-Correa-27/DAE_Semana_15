@@ -1,60 +1,50 @@
-"""Settings for the headless API lab. Development only: never deploy this as is."""
+"""Settings for the e-commerce API. All local values come from backend/.env."""
 import os
+from datetime import timedelta
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
-from django.core.management.utils import get_random_secret_key
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Local file that keeps the classroom key between restarts. It is a secret, so it
-# is ignored by git and never printed.
-SECRET_KEY_FILE = BASE_DIR / ".secret_key"
-
-# Development is the default so the lab keeps working with no environment at all.
-# Turn it off with DJANGO_DEBUG=0 (and then the two variables below are mandatory).
-DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+# The file is ignored by git. It is the only place where local values live.
+load_dotenv(BASE_DIR / ".env")
 
 
-def _secret_key_from_file(path):
-    """The stored key, generating and saving one the first time.
+def _env_bool(name, default=False):
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
 
-    Returns an empty string when the file cannot be read or written, and the
-    caller decides what to do about it.
-    """
+
+def _positive_int(name, default):
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
     try:
-        stored = path.read_text(encoding="utf-8").strip()
-    except OSError:
-        stored = ""
-    if stored:
-        return stored
-    generated = get_random_secret_key()
-    try:
-        path.write_text(generated, encoding="utf-8")
-        os.chmod(path, 0o600)  # owner only, on the systems that have such permissions
-    except OSError:
-        return ""
-    return generated
+        value = int(raw)
+    except ValueError as exc:
+        raise ImproperlyConfigured(f"{name} must be a whole number.") from exc
+    if value <= 0:
+        raise ImproperlyConfigured(f"{name} must be greater than zero.")
+    return value
+
+
+# Debug is off unless the environment explicitly turns it on.
+DEBUG = _env_bool("DJANGO_DEBUG", False)
 
 
 def _secret_key():
-    """No credential in the code, ever.
-
-    Resolution order (SUI-01): the environment first, then a random key persisted
-    in ``.secret_key`` so the sessions of the lab survive a restart. With DEBUG off
-    only the environment counts: a key written on disk is not a key of production.
-    """
-    from_environment = os.environ.get("DJANGO_SECRET_KEY", "").strip()
-    if from_environment:
-        return from_environment
-    if not DEBUG:
+    """The key never lives in the repository: it must come from the environment."""
+    value = os.environ.get("DJANGO_SECRET_KEY", "").strip()
+    if not value:
         raise ImproperlyConfigured(
-            "DJANGO_SECRET_KEY must be set in the environment when DJANGO_DEBUG is off "
-            "(a key stored in .secret_key is only good for a classroom machine)."
+            "DJANGO_SECRET_KEY is required. Copy backend/.env.example to backend/.env "
+            "and set a long random key; the server refuses to start without it."
         )
-    stored = _secret_key_from_file(SECRET_KEY_FILE)
-    # A read-only checkout still runs: the key is then valid until the process ends.
-    return stored or get_random_secret_key()
+    return value
 
 
 def _cors_allowed_origins():
@@ -63,7 +53,7 @@ def _cors_allowed_origins():
     The wildcard is forbidden on purpose: the React app runs on a known dev
     origin, so anything else must be listed explicitly in the environment.
     """
-    raw = os.environ.get("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
+    raw = os.environ.get("CORS_ALLOWED_ORIGINS", "")
     origins = [origin.strip() for origin in raw.split(",") if origin.strip()]
     if not origins:
         raise ImproperlyConfigured(
@@ -110,9 +100,24 @@ CORS_ALLOW_HEADERS = [
     "x-requested-with",
 ]
 
+# Security headers that do not depend on the environment (GLAB-S15, step 12).
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+
+# HTTPS-only controls are enabled when DEBUG is off. The local .env sets
+# DJANGO_DEBUG=True, so the dev server keeps working over plain HTTP.
+if not DEBUG:
+    SECURE_SSL_REDIRECT = _env_bool("DJANGO_SECURE_SSL_REDIRECT", True)
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = _positive_int("DJANGO_HSTS_SECONDS", 31536000)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 # The interface is never meant to be embedded in another site (SUI-05). The CSP
 # below is the modern half of the same control.
-X_FRAME_OPTIONS = "DENY"
 CONTENT_SECURITY_POLICY = "default-src 'self'; frame-ancestors 'none'"
 # The contract viewer ships Swagger UI from a CDN, so it needs its own policy:
 # it keeps frame-ancestors 'none' but allows the CDN drf-spectacular uses.
@@ -134,7 +139,8 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.messages",
     "rest_framework",
-    "rest_framework.authtoken",
+    "rest_framework_simplejwt",
+    "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
     "corsheaders",
     "django.contrib.staticfiles",
@@ -201,17 +207,37 @@ MEDIA_ROOT = BASE_DIR / "media"
 PAGE_SIZE = 5
 
 REST_FRAMEWORK = {
-    # Identity comes from a token in the Authorization header: no cookies, no sessions.
-    # The class lives in accounts so week 15 can swap it for JWT in one place.
-    "DEFAULT_AUTHENTICATION_CLASSES": ["accounts.authentication.TokenAuthentication"],
-    # Two layers: you must be somebody (IsAuthenticated) and the role decides what you may do.
-    "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.IsAuthenticated",
-        "quiz.permissions.AgentPermission",
+    # Identity travels as a short-lived JWT access token in the Authorization header.
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
-    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    # Secure by default: every view must declare AllowAny explicitly to be public.
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_PAGINATION_CLASS": "config.pagination.DefaultPagination",
     "PAGE_SIZE": PAGE_SIZE,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_THROTTLE_RATES": {
+        "login": os.environ.get("LOGIN_THROTTLE_RATE", "5/min"),
+    },
+}
+
+if not DEBUG:
+    # The browsable API is a development tool: production answers JSON only.
+    REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] = [
+        "rest_framework.renderers.JSONRenderer",
+    ]
+
+# Access tokens are short lived; refresh tokens rotate and the retired one is
+# blacklisted, so a stolen refresh token stops working after the next refresh.
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(
+        minutes=_positive_int("JWT_ACCESS_MINUTES", 15)
+    ),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=_positive_int("JWT_REFRESH_DAYS", 1)),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "UPDATE_LAST_LOGIN": True,
+    "AUTH_HEADER_TYPES": ("Bearer",),
 }
 
 SPECTACULAR_SETTINGS = {
