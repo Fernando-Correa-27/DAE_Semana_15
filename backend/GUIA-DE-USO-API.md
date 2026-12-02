@@ -1,5 +1,13 @@
 # Documentación y guía de uso de la API
 
+> **Aviso de vigencia (Semana 15).** Las secciones sobre tokens `QUIZ_TOKEN_*` y
+> `TokenAuthentication` describen el estado de la semana 8 y **ya no se aplican**. Desde el
+> Laboratorio 15 la API usa **JWT**: se obtiene un par en `POST /api/auth/token/`, se renueva
+> en `POST /api/auth/token/refresh/` y se cierra en `POST /api/auth/logout/`, siempre con
+> `Authorization: Bearer <access>`. El catálogo se lee sin token y solo el personal
+> (`is_staff`) puede escribir en él. Consulta el [`README.md`](../README.md) de la raíz para
+> el estado actual.
+
 Guía completa para consumir la API de cuestionarios desde Postman, una aplicación
 propia o un agente de inteligencia artificial. Todo lo descrito aquí está **verificado
 contra el servidor real**; no se Documenta ningún endpoint, permiso o mecanismo que no
@@ -83,12 +91,16 @@ export QUIZ_TOKEN="$QUIZ_TOKEN_HUMANO"
 
 ## 4. Autenticación
 
-La API usa **`TokenAuthentication`** (cabecera `Authorization`), **no** cookies ni
-sesión. Formato exacto:
+La API usa **JWT** (cabecera `Authorization`), **no** cookies ni sesión. Formato exacto:
 
 ```
-Authorization: Token <valor_del_token>
+Authorization: Bearer <access>
 ```
+
+El resto de esta guía conserva ejemplos con `Authorization: Token <valor>` de la semana 8;
+sustituye ese encabezado por el anterior y obtén el `access` en `POST /api/auth/token/` con
+`{"username": "...", "password": "..."}`. El `refresh` se canjea en
+`POST /api/auth/token/refresh/` y se invalida en `POST /api/auth/logout/`.
 
 Este detalle importa: **si el navegador ya tiene iniciada una sesión web, esa sesión no
 da acceso a la API.** Comprobado:

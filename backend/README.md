@@ -1,5 +1,14 @@
 ﻿# API headless de cuestionarios + interfaz de gestión — S08 (DAE)
 
+> **Aviso de vigencia (Semana 15).** Este documento describe el estado del proyecto en la
+> semana 8 y se conserva como referencia histórica. Desde el Laboratorio 15 la API ya **no**
+> usa `TokenAuthentication` ni los tokens `QUIZ_TOKEN_*`: autentica con **JWT (SimpleJWT)**.
+> Las rutas vigentes son `POST /api/auth/token/`, `POST /api/auth/token/refresh/` y
+> `POST /api/auth/logout/`, y la cabecera es `Authorization: Bearer <access>`. El catálogo es
+> de lectura pública y su escritura exige `is_staff`; los pedidos exigen identidad. Para el
+> estado actual consulta el [`README.md`](../README.md) de la raíz y
+> [`entregable/ENTREGABLE.md`](../entregable/ENTREGABLE.md).
+
 Laboratorio de la **semana 8** de Desarrollo de Aplicaciones Empresariales. El repositorio expone un
 dominio de **exámenes, preguntas y opciones** (Django + Django REST Framework) de **dos maneras**:
 
@@ -263,7 +272,9 @@ al login; un usuario autenticado que no sea `profe` recibe **403**.
 
 ## Tabla de la API
 
-Prefijo `/api/`. Autenticación: cabecera `Authorization: Token <clave>`. Respuestas paginadas con
+Prefijo `/api/`. Autenticación vigente (Semana 15): cabecera `Authorization: Bearer <access>`
+con un JWT obtenido en `/api/auth/token/`. La cabecera `Authorization: Token <clave>` que
+aparece más abajo corresponde al estado histórico de la semana 8. Respuestas paginadas con
 `{count, next, previous, results}` y 5 elementos por página.
 
 ### Exámenes
