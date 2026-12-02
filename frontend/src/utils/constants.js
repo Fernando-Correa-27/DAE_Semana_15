@@ -151,6 +151,8 @@ export const UI_TEXT = {
   LOGIN_NETWORK_ERROR:
     'No se pudo conectar con el servidor. Comprueba que el backend esté en marcha.',
   LOGIN_ALREADY: 'Ya tienes una sesión activa.',
+  LOGIN_EXPIRED: 'Tu sesión caducó. Ingresa de nuevo para continuar.',
+  LOGIN_THROTTLED: 'Demasiados intentos. Espera un minuto antes de volver a intentarlo.',
 
   PRODUCT_DETAIL_EYEBROW: 'Detalle del producto',
   PRODUCT_DETAIL_BACK: 'Volver al catálogo',

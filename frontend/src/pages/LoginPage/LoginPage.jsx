@@ -18,7 +18,7 @@ function resolveTarget(location) {
 
 /** Controlled login form backed by the token endpoint. */
 function LoginPage() {
-  const { isAuthenticated, login } = useAuth()
+  const { isAuthenticated, isReady, login } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const [username, setUsername] = useState('')
@@ -26,12 +26,13 @@ function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
   const target = resolveTarget(location)
+  const sessionExpired = new URLSearchParams(location.search).get('expired') === '1'
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isReady && isAuthenticated) {
       navigate(target, { replace: true })
     }
-  }, [isAuthenticated, navigate, target])
+  }, [isAuthenticated, isReady, navigate, target])
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -52,6 +53,8 @@ function LoginPage() {
         setError(UI_TEXT.LOGIN_NETWORK_ERROR)
       } else if (normalized.status === 401) {
         setError(UI_TEXT.LOGIN_INVALID)
+      } else if (normalized.status === 429) {
+        setError(UI_TEXT.LOGIN_THROTTLED)
       } else {
         setError(normalized.detail || UI_TEXT.LOGIN_INVALID)
       }
@@ -69,6 +72,12 @@ function LoginPage() {
             {UI_TEXT.LOGIN_TITLE}
           </h2>
           <p className="auth-page__subtitle">{UI_TEXT.LOGIN_SUBTITLE}</p>
+
+          {sessionExpired && (
+            <p className="auth-form__notice" role="status">
+              {UI_TEXT.LOGIN_EXPIRED}
+            </p>
+          )}
 
           <form className="auth-form" onSubmit={handleSubmit} noValidate>
             <div className="auth-form__field">
