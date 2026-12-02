@@ -1,52 +1,57 @@
-from django.contrib.auth import authenticate
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
-from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from .serializers import LoginResponseSerializer, LoginSerializer, UserSerializer
+from .serializers import LoginResponseSerializer, LoginSerializer, LogoutSerializer
 
 
-class LoginView(APIView):
-    """Exchange credentials for a token and the public identity of the user."""
+class LoginView(TokenObtainPairView):
+    """Exchange credentials for a JWT pair and the public identity of the user."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+    serializer_class = LoginSerializer
+
+    @extend_schema(request=LoginSerializer, responses={200: LoginResponseSerializer})
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
+
+class RefreshView(TokenRefreshView):
+    """Exchange a valid refresh token for a new access token.
+
+    Rotation and blacklisting are enabled in settings: the refresh token that
+    was just used stops working after this call.
+    """
 
     authentication_classes = []
     permission_classes = [AllowAny]
 
-    @extend_schema(request=LoginSerializer, responses={200: LoginResponseSerializer})
-    def post(self, request):
-        serializer = LoginSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        user = authenticate(
-            request=request,
-            username=serializer.validated_data["username"],
-            password=serializer.validated_data["password"],
-        )
-        if user is None or not user.is_active:
-            # Deliberately generic: it never reveals whether the username exists.
-            return Response(
-                {"detail": "Credenciales inválidas."},
-                status=status.HTTP_401_UNAUTHORIZED,
-            )
-
-        token, _ = Token.objects.get_or_create(user=user)
-        return Response(
-            {
-                "user": UserSerializer(user).data,
-                "token": token.key,
-            }
-        )
-
 
 class LogoutView(APIView):
-    """Delete the presented token so it cannot be reused."""
+    """Blacklist the presented refresh token so it cannot be reused."""
 
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=None, responses={204: None})
+    @extend_schema(request=LogoutSerializer, responses={204: None})
     def post(self, request):
-        Token.objects.filter(user=request.user).delete()
+        serializer = LogoutSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            RefreshToken(serializer.validated_data["refresh"]).blacklist()
+        except TokenError:
+            return Response(
+                {"detail": "El token de refresco no es válido."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         return Response(status=status.HTTP_204_NO_CONTENT)
