@@ -8,6 +8,7 @@ import ProductCard from '../../components/ProductCard/ProductCard'
 import Button from '../../components/Button/Button'
 import useCategories from '../../hooks/useCategories'
 import useProducts from '../../hooks/useProducts'
+import useAuth from '../../hooks/useAuth'
 import { remove } from '../../services/productService'
 import { normalizeApiError } from '../../utils/apiError'
 import { UI_TEXT } from '../../utils/constants'
@@ -20,6 +21,7 @@ import './CatalogPage.css'
 function CatalogPage() {
   const location = useLocation()
   const navigate = useNavigate()
+  const { isStaff } = useAuth()
   const [focusProductId, setFocusProductId] = useState(
     () => location.state?.createdProductId ?? location.state?.updatedProductId ?? null,
   )
@@ -100,9 +102,11 @@ function CatalogPage() {
             </h2>
             <p className="catalog-page__subtitle">{UI_TEXT.CATALOG_SUBTITLE}</p>
           </div>
-          <Link to="/catalog/new" className="btn btn--primary btn--md">
-            {UI_TEXT.CATALOG_NEW}
-          </Link>
+          {isStaff && (
+            <Link to="/catalog/new" className="btn btn--primary btn--md">
+              {UI_TEXT.CATALOG_NEW}
+            </Link>
+          )}
         </header>
 
         <div className="catalog-page__toolbar">
@@ -153,9 +157,11 @@ function CatalogPage() {
                 {UI_TEXT.CATALOG_EMPTY_ACTION}
               </Button>
             ) : (
-              <Link to="/catalog/new" className="btn btn--primary btn--md">
-                {UI_TEXT.CATALOG_EMPTY_CREATE}
-              </Link>
+              isStaff && (
+                <Link to="/catalog/new" className="btn btn--primary btn--md">
+                  {UI_TEXT.CATALOG_EMPTY_CREATE}
+                </Link>
+              )
             )}
           </div>
         )}

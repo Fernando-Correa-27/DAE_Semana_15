@@ -2,6 +2,7 @@ import { useState } from 'react'
 import PropTypes from 'prop-types'
 import { Link } from 'react-router-dom'
 import Button from '../Button/Button'
+import useAuth from '../../hooks/useAuth'
 import useCart from '../../hooks/useCart'
 import { UI_TEXT } from '../../utils/constants'
 import { formatCurrency } from '../../utils/currency'
@@ -11,6 +12,7 @@ import './ProductCard.css'
 function ProductCard({ product, onDelete, isDeleting = false }) {
   const [imageFailed, setImageFailed] = useState(false)
   const [added, setAdded] = useState(false)
+  const { isStaff } = useAuth()
   const { addItem } = useCart()
   const showImage = Boolean(product.image) && !imageFailed
   const lowStock = product.stock <= 5
@@ -78,20 +80,22 @@ function ProductCard({ product, onDelete, isDeleting = false }) {
           </p>
         )}
 
-        <div className="product-card__actions">
-          <Link to={`/catalog/${product.id}/edit`} className="btn btn--ghost btn--sm">
-            {UI_TEXT.CATALOG_EDIT}
-          </Link>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="product-card__delete"
-            disabled={isDeleting}
-            onClick={() => onDelete(product)}
-          >
-            {isDeleting ? UI_TEXT.CATALOG_DELETING : UI_TEXT.CATALOG_DELETE}
-          </Button>
-        </div>
+        {isStaff && (
+          <div className="product-card__actions">
+            <Link to={`/catalog/${product.id}/edit`} className="btn btn--ghost btn--sm">
+              {UI_TEXT.CATALOG_EDIT}
+            </Link>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="product-card__delete"
+              disabled={isDeleting}
+              onClick={() => onDelete(product)}
+            >
+              {isDeleting ? UI_TEXT.CATALOG_DELETING : UI_TEXT.CATALOG_DELETE}
+            </Button>
+          </div>
+        )}
       </div>
     </article>
   )

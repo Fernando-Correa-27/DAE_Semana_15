@@ -24,6 +24,7 @@ import CartPage from './pages/CartPage/CartPage.jsx'
 import LoginPage from './pages/LoginPage/LoginPage.jsx'
 import OrdersPage from './pages/OrdersPage/OrdersPage.jsx'
 import RequireAuth from './components/RequireAuth/RequireAuth.jsx'
+import RequireStaff from './components/RequireStaff/RequireStaff.jsx'
 import { AuthProvider } from './contexts/AuthContext.jsx'
 import { CartProvider } from './contexts/CartContext.jsx'
 
@@ -37,8 +38,22 @@ createRoot(document.getElementById('root')).render(
             <Route path="/exams" element={<ExamsPage />} />
             <Route path="/exams/new" element={<ExamCreatePage />} />
             <Route path="/catalog" element={<CatalogPage />} />
-            <Route path="/catalog/new" element={<ProductCreatePage />} />
-            <Route path="/catalog/:id/edit" element={<ProductEditPage />} />
+            <Route
+              path="/catalog/new"
+              element={
+                <RequireStaff>
+                  <ProductCreatePage />
+                </RequireStaff>
+              }
+            />
+            <Route
+              path="/catalog/:id/edit"
+              element={
+                <RequireStaff>
+                  <ProductEditPage />
+                </RequireStaff>
+              }
+            />
             <Route path="/catalog/:id" element={<ProductDetailPage />} />
             <Route path="/cart" element={<CartPage />} />
             <Route path="/login" element={<LoginPage />} />

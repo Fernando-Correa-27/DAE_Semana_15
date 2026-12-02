@@ -154,6 +154,16 @@ export const UI_TEXT = {
   LOGIN_EXPIRED: 'Tu sesión caducó. Ingresa de nuevo para continuar.',
   LOGIN_THROTTLED: 'Demasiados intentos. Espera un minuto antes de volver a intentarlo.',
 
+  STAFF_ONLY_EYEBROW: 'Administración',
+  STAFF_ONLY_TITLE: 'Acceso reservado al personal de la tienda',
+  STAFF_ONLY_MESSAGE:
+    'Tu cuenta puede comprar y consultar sus pedidos, pero crear, editar o eliminar productos requiere una cuenta con permisos de personal (is_staff).',
+  STAFF_ONLY_ACTION: 'Volver al catálogo',
+
+  FORBIDDEN_TITLE: 'La API rechazó la operación',
+  FORBIDDEN_MESSAGE:
+    'Tu cuenta no tiene permiso para administrar este recurso. Si crees que es un error, inicia sesión con una cuenta de personal.',
+
   PRODUCT_DETAIL_EYEBROW: 'Detalle del producto',
   PRODUCT_DETAIL_BACK: 'Volver al catálogo',
   PRODUCT_DETAIL_LOADING: 'Cargando producto…',
