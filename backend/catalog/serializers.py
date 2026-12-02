@@ -2,6 +2,10 @@ from rest_framework import serializers
 
 from .models import Category, Product
 
+MAX_STOCK = 999_999
+MAX_IMAGE_BYTES = 2 * 1024 * 1024
+ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
 
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
@@ -41,3 +45,26 @@ class ProductSerializer(serializers.ModelSerializer):
         if value < 0:
             raise serializers.ValidationError("The price cannot be negative.")
         return value
+
+    def validate_stock(self, value):
+        if value < 0:
+            raise serializers.ValidationError("Stock cannot be negative.")
+        if value > MAX_STOCK:
+            raise serializers.ValidationError(
+                f"Stock cannot exceed {MAX_STOCK} units."
+            )
+        return value
+
+    def validate_image(self, image):
+        if not image:
+            return image
+        if image.size > MAX_IMAGE_BYTES:
+            raise serializers.ValidationError(
+                "The image must weigh 2 MB or less."
+            )
+        content_type = getattr(image, "content_type", "")
+        if content_type and content_type not in ALLOWED_IMAGE_TYPES:
+            raise serializers.ValidationError(
+                "Only JPEG, PNG or WebP images are accepted."
+            )
+        return image

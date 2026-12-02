@@ -1,9 +1,9 @@
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import viewsets
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import AllowAny
 
 from .models import Category, Product
+from .permissions import CatalogPermission
 from .serializers import CategorySerializer, ProductSerializer
 
 
@@ -16,7 +16,7 @@ class CategoryViewSet(viewsets.ModelViewSet):
 
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
-    permission_classes = [AllowAny]
+    permission_classes = [CatalogPermission]
     pagination_class = None
 
 
@@ -35,7 +35,7 @@ class ProductViewSet(viewsets.ModelViewSet):
     """Product catalog with the category embedded in every response."""
 
     serializer_class = ProductSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [CatalogPermission]
 
     def get_queryset(self):
         # select_related avoids one extra query per product when the nested
