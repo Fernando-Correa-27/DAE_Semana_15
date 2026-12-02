@@ -284,7 +284,7 @@ export const UI_TEXT = {
   RELEASE_DATE_LABEL: 'Fecha de estreno',
   GENRES_LABEL: 'Géneros',
 
-  FOOTER_PROJECT: 'Proyecto académico — DAE Semana 14',
+  FOOTER_PROJECT: 'Proyecto académico — DAE Semana 15',
   FOOTER_DISCLAIMER:
     'Todos los datos mostrados son ficticios y utilizados con fines educativos.',
 }
