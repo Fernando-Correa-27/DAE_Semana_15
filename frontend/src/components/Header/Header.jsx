@@ -18,8 +18,10 @@ function Header({ theme, onToggleTheme, favoritesCount = 0, showFavorites = true
   const displayName = user?.first_name?.trim() || user?.username || ''
 
   const handleLogout = async () => {
-    await logout()
+    // Leave the private route before the session is cleared, otherwise its
+    // guard can race the redirect and land on the login form instead.
     navigate('/catalog')
+    await logout()
   }
 
   return (
