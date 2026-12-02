@@ -1,0 +1,12 @@
+CONTROL DE INTENTOS DE INGRESO (THROTTLING)
+Fecha de ejecución: 2026-12-02T17:29:41
+Se envían credenciales inválidas; no se imprime ninguna contraseña.
+========================================================================
+Intento 1: POST /auth/token/ -> 401  Credenciales inválidas.
+Intento 2: POST /auth/token/ -> 401  Credenciales inválidas.
+Intento 3: POST /auth/token/ -> 401  Credenciales inválidas.
+Intento 4: POST /auth/token/ -> 401  Credenciales inválidas.
+Intento 5: POST /auth/token/ -> 401  Credenciales inválidas.
+Intento 6: POST /auth/token/ -> 429  Solicitud fue regulada (throttled). Se espera que esté disponible en 58 segundos.
+Secuencia observada: [401, 401, 401, 401, 401, 429]
+El límite respondió 429: True

@@ -1,103 +1,142 @@
-# Tienda Nova — DAE Semana 14
+# Tienda Nova — DAE Semana 15
 
-Aplicación de comercio electrónico construida con **Django REST Framework** y **React + Vite**. Sobre el catálogo del laboratorio anterior se incorporaron autenticación por token, carrito persistente, confirmación de pedidos y control transaccional de existencias.
+Aplicación de comercio electrónico con **Django REST Framework** y **React + Vite**. La semana 15 incorpora autenticación **JWT**, permisos por recurso, aislamiento de pedidos, auditoría de seguridad y un cliente que refresca el token sin exponerlo.
 
-> Proyecto académico. Los datos, usuarios y credenciales son ficticios y se usan únicamente con fines didácticos.
+> Proyecto académico. Los datos, usuarios y credenciales son ficticios y se usan únicamente con fines didácticos. Ningún secreto ni contraseña se versiona en este repositorio.
 
 ---
 
-## 1. Alcance del laboratorio
+## 1. Qué cambió respecto de la semana 14
 
-El objetivo es completar el flujo de compra de la tienda:
+| Área | Semana 14 | Semana 15 |
+|---|---|---|
+| Autenticación | Token opaco de DRF | JWT con `Authorization: Bearer <access>` |
+| Token de acceso | Guardado en `localStorage` | Solo en memoria del módulo `tokenStore` |
+| Caducidad | Sin refresco automático | `access` de 15 min; refresco silencioso y reintento único |
+| Logout | Borraba el token local | Blacklist del refresh en el servidor |
+| Permisos | Sesión para pedidos | `IsAuthenticated` por defecto; catálogo público de lectura |
+| Escritura de catálogo | Cualquier usuario autenticado | Solo `is_staff` |
+| Pedidos | Filtrados por dueño | Se mantiene y se cubre con pruebas de 404 cruzado |
+| Total del pedido | Calculado por el servidor | Se ignora cualquier total o precio enviado por el cliente |
+| Configuración | Valores locales en ajustes | Secretos y hosts desde `backend/.env` |
 
-- Iniciar y cerrar sesión contra la API con un token.
-- Mantener el carrito entre recargas del navegador.
-- Confirmar un pedido con precios y total calculados en el servidor.
-- Descontar existencias de forma atómica e impedir pedidos sin stock.
-- Consultar únicamente los pedidos de la cuenta autenticada.
-- Proteger las pantallas privadas y las rutas de la API.
+El detalle de la auditoría, la matriz de permisos y los casos de prueba está en [`entregable/ENTREGABLE.md`](entregable/ENTREGABLE.md).
 
-El catálogo, los exámenes y las rutas heredadas del proyecto base siguen funcionando.
+---
 
-## 2. Tecnologías
-
-| Capa | Tecnología |
-|---|---|
-| Backend | Django 6, Django REST Framework, drf-spectacular, django-cors-headers |
-| Autenticación | Token de DRF (`Authorization: Token <token>`) aislado en `accounts/authentication.py` |
-| Base de datos | SQLite (desarrollo) |
-| Frontend | React 19, React Router 7, Vite 8, Axios |
-| Pruebas | Django `TestCase`, Vitest + Testing Library, Playwright (evidencia local) |
-
-## 3. Funcionalidades
-
-- **Autenticación:** `POST /api/auth/login/` devuelve el usuario público y su token; `POST /api/auth/logout/` elimina el token.
-- **Sesión en el cliente:** el token y la identidad se guardan en `localStorage` y se restauran al recargar.
-- **Carrito compartido:** un `CartContext` único alimenta la cabecera, el catálogo, el detalle y el carrito; el contenido sobrevive a una recarga.
-- **Pedidos:** `POST /api/orders/` recibe solo `product_id` y `quantity`. El servidor toma el precio real, calcula el total y descuenta stock.
-- **Control de stock:** transacción atómica, bloqueo de fila y actualización condicional; el pedido falla completo si una línea no tiene existencias.
-- **Aislamiento:** `GET /api/orders/` y `GET /api/orders/{id}/` solo devuelven pedidos del usuario del token.
-- **Panel de administración:** pedidos con sus líneas en línea, usuarios y productos.
-- **Contrato REST:** Swagger UI en `/api/docs/` y esquema OpenAPI en `/api/schema/`.
-- **CORS:** origen exacto del frontend, sin comodín, con `Authorization` permitido en el preflight.
-
-## 4. Estructura
+## 2. Arquitectura de la sesión
 
 ```text
-DAE_Semana_14/
-├── backend/
-│   ├── accounts/        login, logout y autenticación por token
-│   ├── orders/          pedidos, líneas, servicios y control de stock
-│   ├── catalog/         categorías y productos
-│   ├── config/          settings, urls, CORS, CSP y esquema OpenAPI
-│   ├── .env.example
-│   ├── manage.py
-│   └── requirements.txt
-├── frontend/
-│   ├── src/
-│   │   ├── contexts/    AuthContext y CartContext
-│   │   ├── hooks/       useAuth, useCart, useProduct, useProducts
-│   │   ├── pages/       Login, detalle, carrito y pedidos
-│   │   ├── services/    apiClient, authService, orderService
-│   │   └── utils/       authStorage, cartStorage, apiError
-│   ├── .env.example
-│   └── package.json
-├── entregable/
-│   ├── capturas/        evidencia visual del laboratorio
-│   └── ENTREGABLE.md
-└── README.md
+Login (React) ──POST /api/auth/token/──> SimpleJWT
+       │                                   │
+       │                       access (15 min) + refresh (1 día)
+       ▼
+  tokenStore
+  ├── access ............ variable en memoria (se pierde al recargar)
+  └── localStorage ...... { refresh, user } en una sola entrada
+       │
+       ▼
+  apiClient (Axios)
+  ├── añade Authorization: Bearer en cada petición protegida
+  ├── ante 401, llama una sola vez a /api/auth/token/refresh/
+  ├── comparte la misma promesa entre peticiones concurrentes
+  └── si el refresco falla, limpia la sesión y lleva a /login?next=...
 ```
 
-## 5. Puesta en marcha
+Decisiones deliberadas:
 
-### 5.1 Backend
+- **El access token no se escribe en `localStorage`.** Un script inyectado no puede leerlo de allí; además el servidor lo emite con vida corta.
+- **El refresh token y la identidad comparten una única entrada** para poder restaurar la sesión tras una recarga sin guardar el access.
+- **El refresco es único y compartido.** Varias peticiones que reciben 401 al mismo tiempo provocan una sola rotación; las demás esperan la misma promesa y reintentan una vez.
+- **La rotación está activada en el servidor.** Cada refresco invalida el refresh anterior; el cliente guarda el nuevo.
+- **El logout envía el refresh vigente a la blacklist.** Si el access ya no sirve, el cliente limpia la sesión local igualmente.
+- **Las guardas de ruta son comodidad, no seguridad.** La API vuelve a comprobar identidad y rol en cada petición.
+
+---
+
+## 3. Permisos por recurso
+
+| Recurso | Anónimo | Cliente autenticado | Personal (`is_staff`) |
+|---|---|---|---|
+| `GET /api/products/`, `/api/categories/` | 200 | 200 | 200 |
+| `POST/PUT/PATCH/DELETE /api/products/` | 401 | 403 | 200 / 201 / 204 |
+| `GET /api/orders/`, `/api/orders/{id}/` | 401 | Solo los propios | Solo los propios |
+| `POST /api/orders/` | 401 | 201, total calculado | 201, total calculado |
+| `POST /api/auth/token/` | 200 con credenciales válidas | — | — |
+| `POST /api/auth/token/refresh/` | 200 con refresh válido | — | — |
+| `POST /api/auth/logout/` | 401 | 204 y blacklist | 204 y blacklist |
+| API heredada de exámenes | 401 | Lectura según rol | Lectura y escritura completa |
+
+La regla por defecto de DRF es `IsAuthenticated`. Cada vista pública debe declarar `AllowAny` de forma explícita.
+
+---
+
+## 4. Endpoints principales
+
+| Método | Ruta | Cuerpo / cabecera | Respuesta |
+|---|---|---|---|
+| `POST` | `/api/auth/token/` | `{ "username", "password" }` | `{ access, refresh, user }` |
+| `POST` | `/api/auth/token/refresh/` | `{ "refresh" }` | `{ access, refresh }` (rotado) |
+| `POST` | `/api/auth/logout/` | `Authorization: Bearer` + `{ "refresh" }` | `204` y refresh en blacklist |
+| `GET` | `/api/products/` | — | Listado paginado |
+| `POST` | `/api/products/` | `multipart/form-data` | Solo `is_staff` |
+| `GET` | `/api/orders/` | `Authorization: Bearer` | Solo pedidos propios |
+| `POST` | `/api/orders/` | `{ "items": [{ "product_id", "quantity" }] }` | Total y stock calculados en el servidor |
+| `GET` | `/api/docs/` | — | Swagger UI del contrato |
+
+`user` solo expone `id`, `username`, `first_name`, `last_name` e `is_staff`. Nunca incluye contraseña, permisos internos ni tokens.
+
+---
+
+## 5. Variables de entorno
+
+### Backend (`backend/.env`, ignorado por Git)
+
+| Variable | Uso |
+|---|---|
+| `DJANGO_DEBUG` | `True` solo en local; el valor por defecto es `False` |
+| `DJANGO_SECRET_KEY` | Obligatoria; se genera fuera del repositorio |
+| `DJANGO_ALLOWED_HOSTS` | Hosts reales, separados por coma; sin comodines |
+| `CORS_ALLOWED_ORIGINS` | Orígenes exactos del frontend; `*` se rechaza |
+| `JWT_ACCESS_MINUTES` | Vida del access token (15 por defecto) |
+| `JWT_REFRESH_DAYS` | Vida del refresh token (1 por defecto) |
+| `LOGIN_THROTTLE_RATE` | Límite de intentos de ingreso (`5/min` por defecto) |
+| `DJANGO_SECURE_SSL_REDIRECT` | Redirección HTTPS cuando `DEBUG=False` |
+| `DJANGO_HSTS_SECONDS` | HSTS cuando `DEBUG=False` |
+
+### Frontend (`frontend/.env`, ignorado por Git)
+
+| Variable | Uso |
+|---|---|
+| `VITE_API_BASE_URL` | URL base de la API, sin barra final |
+| `VITE_APP_TITLE` | Título visible de la tienda |
+
+En React, todo lo que empieza por `VITE_` se empaqueta en el navegador: ahí solo va la dirección de la API, **nunca un secreto**.
+
+---
+
+## 6. Puesta en marcha
+
+### 6.1 Backend
 
 ```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\activate
 pip install -r requirements.txt
+
+Copy-Item .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(64))"
+# Copia el valor generado en DJANGO_SECRET_KEY dentro de .env
+
 python manage.py migrate
-python manage.py seed_catalog      # carga categorías y productos de ejemplo
 python manage.py createsuperuser
-```
-
-El origen del frontend debe declararse de forma explícita. Para el puerto usado en la evidencia:
-
-```powershell
-$env:CORS_ALLOWED_ORIGINS = "http://127.0.0.1:5176"
 python manage.py runserver 127.0.0.1:8001
 ```
 
-En Bash:
+Las cuentas de cliente y personal usadas en la demostración se crean en la base local (por ejemplo, desde `createsuperuser` y el admin de Django). No se incluyen contraseñas, fixtures ni tokens en el repositorio.
 
-```bash
-CORS_ALLOWED_ORIGINS=http://127.0.0.1:5176 python manage.py runserver 127.0.0.1:8001
-```
-
-La API queda en `http://127.0.0.1:8001/api/` y la documentación en `http://127.0.0.1:8001/api/docs/`.
-
-### 5.2 Frontend
+### 6.2 Frontend
 
 ```powershell
 cd frontend
@@ -106,72 +145,20 @@ Copy-Item .env.example .env
 npm run dev -- --host 127.0.0.1 --port 5176
 ```
 
-Contenido esperado de `frontend/.env`:
+Abre `http://127.0.0.1:5176/catalog`.
 
-```env
-VITE_API_BASE_URL=http://127.0.0.1:8001/api
-VITE_APP_TITLE=Tienda Nova
-```
+### 6.3 Orden recomendado de la demostración
 
-La aplicación queda en `http://127.0.0.1:5176/`.
+1. Catálogo sin sesión: lectura pública y sin botones de gestión.
+2. Ingreso con una cuenta de cliente: aparecen carrito y pedidos, pero no las acciones de catálogo.
+3. Intento directo a `/catalog/new`: aviso de acceso reservado al personal.
+4. Ingreso con una cuenta `is_staff`: aparecen «Nuevo producto», «Editar» y «Eliminar».
+5. Confirmación de un pedido y revisión del total calculado por el servidor.
+6. Cierre de sesión: el refresh deja de servir para renovar el access.
 
-> Los puertos `8001` y `5176` se eligieron para no chocar con otros proyectos locales. Si se usan `8000` y `5173`, basta ajustar `VITE_API_BASE_URL` y `CORS_ALLOWED_ORIGINS` en consecuencia.
+---
 
-## 6. Usuarios de prueba
-
-Los usuarios y contraseñas se entregan en clase y **no se versionan** en el repositorio. Para crear cuentas equivalentes:
-
-```powershell
-python manage.py shell -c "from django.contrib.auth import get_user_model; U=get_user_model(); U.objects.create_user('usuario_a', password='...'); U.objects.create_user('usuario_b', password='...')"
-```
-
-El superusuario se crea con `createsuperuser` y se usa para el panel de administración.
-
-## 7. API principal
-
-| Método | Ruta | Autenticación | Descripción |
-|---|---|---|---|
-| `POST` | `/api/auth/login/` | No | Devuelve `{ user, token }`. |
-| `POST` | `/api/auth/logout/` | Token | Invalida el token presentado. |
-| `GET` | `/api/products/` | Lectura pública | Catálogo paginado; admite `?category=` y `?page=`. |
-| `GET` | `/api/orders/` | Token | Pedidos del usuario autenticado. |
-| `POST` | `/api/orders/` | Token | Crea un pedido con `{ "items": [{ "product_id": 1, "quantity": 2 }] }`. |
-| `GET` | `/api/orders/{id}/` | Token | Detalle de un pedido propio; un pedido ajeno responde `404`. |
-
-Las peticiones autenticadas usan la cabecera:
-
-```http
-Authorization: Token <token>
-```
-
-### Respuestas relevantes
-
-| Código | Caso |
-|---|---|
-| `201` | Pedido creado y stock descontado. |
-| `400` | Cuerpo inválido, producto repetido o cantidad no válida. |
-| `401` | Falta el token, es inválido o las credenciales de login son incorrectas. |
-| `409` | No hay existencias suficientes; no se crea el pedido ni se descuenta stock. |
-
-## 8. Flujo de compra
-
-1. El visitante explora el catálogo o el detalle de un producto.
-2. Al agregar una unidad, el `CartContext` actualiza el contador de la cabecera y guarda el carrito en `localStorage`.
-3. Si recarga la página, el carrito se restaura desde el almacenamiento local.
-4. Para confirmar, inicia sesión; `/orders` está protegido por `RequireAuth` y la API exige token.
-5. El cliente envía solo identificadores y cantidades. El servidor lee el precio actual, valida existencias, crea el pedido y sus líneas dentro de una transacción y descuenta el stock.
-6. Si todo sale bien, el carrito se vacía y se muestra el pedido confirmado. Si falla por stock, el carrito se conserva y se muestra el mensaje del servidor.
-
-## 9. Decisiones de diseño
-
-- **Precio y total en el servidor:** el cuerpo del pedido no acepta precios; un precio manipulado por el cliente se ignora. La línea guarda una copia del precio del momento de la compra.
-- **Stock atómico:** `transaction.atomic`, `select_for_update` y un `UPDATE ... WHERE stock >= quantity`. La condición protege también SQLite, donde el bloqueo de fila no es real. Una restricción `CHECK (stock >= 0)` actúa como última barrera.
-- **Pedido completo o nada:** si una línea no tiene stock, se revierte la transacción completa y no se crea el pedido.
-- **Token aislado:** toda la configuración apunta a `accounts.authentication.TokenAuthentication`, de modo que la migración a JWT del siguiente laboratorio se hace en un solo módulo.
-- **Axios centralizado:** ningún componente importa Axios ni construye URLs; solo existen llamadas en `src/services/`.
-- **CORS exacto:** se prohíbe el comodín y se permite `Authorization` en el preflight.
-
-## 10. Pruebas y verificación
+## 7. Pruebas y auditoría
 
 ```powershell
 # Backend
@@ -180,24 +167,81 @@ cd backend
 
 # Frontend
 cd frontend
-npm run lint
 npm test
+npm run lint
 npm run build
+
+# Auditorías
+.\.venv\Scripts\pip-audit
+npm audit
+$env:DJANGO_DEBUG="False"
+.\.venv\Scripts\python.exe manage.py check --deploy
+Remove-Item Env:DJANGO_DEBUG
 ```
 
 Resultados de la entrega:
 
-- Backend: **391 pruebas OK** (incluye las 11 pruebas nuevas de autenticación y pedidos).
-- Frontend: **71 pruebas OK** en 14 archivos.
-- Lint: sin errores ni advertencias.
-- Compilación: correcta.
+| Comprobación | Resultado | Evidencia |
+|---|---|---|
+| `manage.py test` | 409 pruebas, `OK` | `entregable/evidencias/backend-tests-after.txt` |
+| `npm test` | 83 pruebas, 16 archivos | `entregable/evidencias/frontend-tests-after.txt` |
+| `npm run lint` | Sin errores ni advertencias | `entregable/evidencias/frontend-lint-after.txt` |
+| `npm run build` | Compila correctamente | `entregable/evidencias/frontend-build-after.txt` |
+| `check --deploy` con `DEBUG=False` | 0 avisos | `entregable/evidencias/check-deploy-after.txt` |
+| `pip-audit` | Sin vulnerabilidades conocidas | `entregable/evidencias/pip-audit-after.txt` |
+| `npm audit` | 0 vulnerabilidades | `entregable/evidencias/npm-audit-after.txt` |
+| Pruebas REST reales | 200/201/204/401/403/404/429 según la matriz | `entregable/evidencias/verificacion-api.txt` |
 
-La evidencia visual, los casos de prueba y las conclusiones están en [`entregable/ENTREGABLE.md`](entregable/ENTREGABLE.md).
+Las pruebas del cliente cubren el almacén de tokens, el encabezado Bearer, el refresco compartido, el reintento único y la limpieza de la sesión cuando el refresh es rechazado.
 
-## 11. Seguridad
+---
 
-- `.env`, `db.sqlite3`, `backend/media/`, `.secret_key` y los registros locales están en `.gitignore`.
-- No se versionan contraseñas ni tokens.
-- En las capturas se enmascaran contraseñas, tokens de autenticación y tokens CSRF.
-- La API no devuelve la contraseña ni campos sensibles del usuario.
-- El mensaje de login incorrecto es genérico: no revela si el usuario existe.
+## 8. Estructura
+
+```text
+DAE_Semana_15/
+├── backend/
+│   ├── config/            settings, URLs, CSP, CORS y esquema OpenAPI
+│   ├── accounts/          login, refresh y logout JWT
+│   ├── catalog/           productos y permiso de escritura para staff
+│   ├── orders/            pedidos, total en servidor y filtro por dueño
+│   ├── quiz/              API heredada, ahora con Bearer JWT
+│   ├── agent/             cliente de la API
+│   ├── .env.example
+│   ├── manage.py
+│   └── requirements.txt
+├── frontend/
+│   ├── src/
+│   │   ├── components/    RequireAuth, RequireStaff, ProductCard...
+│   │   ├── contexts/      AuthContext y CartContext
+│   │   ├── pages/         Login, catálogo, alta/edición y pedidos
+│   │   ├── services/      apiClient, tokenStore, authService...
+│   │   ├── styles/
+│   │   └── utils/
+│   ├── .env.example
+│   └── package.json
+├── entregable/
+│   ├── capturas/          evidencias 01 a 13
+│   ├── evidencias/        salidas de pruebas y auditorías
+│   └── ENTREGABLE.md
+└── README.md
+```
+
+---
+
+## 9. Límites conocidos
+
+- El `access` es *stateless*: tras el logout sigue siendo válido hasta que caduca (15 minutos). El refresh sí queda en blacklist. Para revocación inmediata haría falta una lista de access tokens o sesiones de servidor.
+- El refresh token vive en `localStorage`. Se mitiga con CSP, dependencias auditadas y un access de vida corta; la alternativa de producción es una cookie `HttpOnly` con un backend-for-frontend.
+- SQLite y `runserver` son adecuados para el laboratorio, no para producción. La lista de pendientes de despliegue está en el informe.
+- `requirements.txt` usa rangos de versión, no hashes. `pip-audit` no encontró vulnerabilidades conocidas en las versiones instaladas.
+- El catálogo es público de lectura por diseño; los datos personales solo aparecen en pedidos autenticados.
+
+---
+
+## 10. Entregable
+
+- Informe, matriz de permisos, auditoría y casos de prueba: [`entregable/ENTREGABLE.md`](entregable/ENTREGABLE.md)
+- Capturas: [`entregable/capturas/`](entregable/capturas/)
+- Salidas de auditoría y pruebas: [`entregable/evidencias/`](entregable/evidencias/)
+- Repositorio: <https://github.com/Fernando-Correa-27/DAE_Semana_15>
