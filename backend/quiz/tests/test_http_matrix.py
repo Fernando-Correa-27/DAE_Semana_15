@@ -38,7 +38,7 @@ class StatusMatrixTestCase(APITestCase):
         self.question = Question.objects.first()
 
     def as_(self, token):
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         return self.client
 
     def as_person(self):
@@ -523,9 +523,9 @@ class VerbAndRoleMatrixTests(StatusMatrixTestCase):
         self.assert_status(401, response, "empty token · GET questions · list")
 
     def test_a_token_in_the_wrong_scheme_is_401(self):
-        """GET with «Bearer <key>» -> 401: the API only speaks «Token»."""
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.person}")
-        self.assert_status(401, self.client.get(QUESTIONS), "bearer scheme · GET questions · list")
+        """GET with «Token <key>» -> 401: the API now speaks «Bearer»."""
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.person}")
+        self.assert_status(401, self.client.get(QUESTIONS), "token scheme · GET questions · list")
 
     def test_the_agent_may_read(self):
         """GET with the agent's token -> 200."""
@@ -621,7 +621,7 @@ class BrowsableApiTests(StatusMatrixTestCase):
 
     def html(self, path, token=None, params=None):
         if token:
-            self.client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
+            self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         else:
             self.anonymous()
         return self.client.get(path, params, HTTP_ACCEPT="text/html")
@@ -718,7 +718,7 @@ class SessionTokenFrontierTests(StatusMatrixTestCase):
 
     def test_an_api_token_does_not_open_the_interface(self):
         """GET / (the dashboard) with only a token -> 302 to the login page."""
-        response = self.anonymous().get("/", headers={"authorization": f"Token {self.person}"})
+        response = self.anonymous().get("/", headers={"authorization": f"Bearer {self.person}"})
         self.assertEqual(response.status_code, 302)
         self.assertIn("/acceso/", response["Location"])
 
@@ -726,7 +726,7 @@ class SessionTokenFrontierTests(StatusMatrixTestCase):
         """POST /examenes/nuevo/ with only a token -> 302 and no exam is created."""
         response = self.anonymous().post(
             "/examenes/nuevo/", {"title": "creada con un token"},
-            headers={"authorization": f"Token {self.person}"},
+            headers={"authorization": f"Bearer {self.person}"},
         )
         self.assertEqual(response.status_code, 302)
         self.assertFalse(Exam.objects.filter(title="creada con un token").exists())
@@ -734,6 +734,6 @@ class SessionTokenFrontierTests(StatusMatrixTestCase):
     def test_the_token_wins_on_the_api_even_inside_a_browser(self):
         """Session AND a valid token: the token authenticates the API (DRF ignores the session)."""
         response = self.session_client.get(
-            QUESTIONS, headers={"authorization": f"Token {self.person}"}
+            QUESTIONS, headers={"authorization": f"Bearer {self.person}"}
         )
         self.assertEqual(response.status_code, 200)

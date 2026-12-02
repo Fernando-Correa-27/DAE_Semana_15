@@ -1,7 +1,7 @@
 from django.contrib.auth.models import Group, User
 from django.core.management.base import BaseCommand
 from django.db import transaction
-from rest_framework.authtoken.models import Token
+from rest_framework_simplejwt.tokens import AccessToken
 
 from quiz import seed_data
 from quiz.models import Choice, Exam, Question
@@ -28,9 +28,11 @@ def ensure_users(password=None):
         agent.set_unusable_password()
         agent.save()
     agent.groups.add(group)
+    # The API now authenticates with a short-lived JWT access token; the seed
+    # prints one for each user for manual testing, never a password.
     return (
-        Token.objects.get_or_create(user=person)[0].key,
-        Token.objects.get_or_create(user=agent)[0].key,
+        str(AccessToken.for_user(person)),
+        str(AccessToken.for_user(agent)),
     )
 
 

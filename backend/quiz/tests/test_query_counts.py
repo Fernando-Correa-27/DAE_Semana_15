@@ -40,7 +40,7 @@ API_QUESTION_DETAIL = 3
 class ApiQueryCountTests(APITestCase):
     def setUp(self):
         self.person, _ = seed()
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.person}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.person}")
         self.exam = exam_id()
         self.question = Question.objects.first()
 

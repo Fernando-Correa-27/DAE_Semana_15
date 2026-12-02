@@ -31,7 +31,7 @@ class SameVerdictTests(APITestCase):
 
     def setUp(self):
         self.token, _ = seed()
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.token}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token}")
         self.exam = Exam.objects.first()
 
     def api_verdict(self, choices):
@@ -215,7 +215,7 @@ class ExamFilterTests(APITestCase):
 
     def setUp(self):
         self.token, _ = seed()
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.token}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token}")
         self.exam = Exam.objects.first()
 
     def test_a_valid_filter_narrows_the_listing(self):

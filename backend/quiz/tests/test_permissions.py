@@ -16,7 +16,7 @@ class RoleTests(APITestCase):
         self.reader = reader_token()
 
     def as_(self, token):
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         return self.client
 
     def test_the_agent_can_read(self):

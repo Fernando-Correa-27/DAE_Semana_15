@@ -105,7 +105,7 @@ class FrontierTests(UiTestCase):
     def test_a_token_does_not_authenticate_the_interface(self):
         self.client.logout()
         token = helpers.seed()[0]
-        response = self.client.get(reverse("quiz_ui:dashboard"), headers={"authorization": f"Token {token}"})
+        response = self.client.get(reverse("quiz_ui:dashboard"), headers={"authorization": f"Bearer {token}"})
         self.assertEqual(response.status_code, 302)
 
 

@@ -1,23 +1,23 @@
 from django.contrib.auth.models import User
 from django.core.management import call_command
-from rest_framework.authtoken.models import Token
+from rest_framework_simplejwt.tokens import AccessToken
 
 from quiz.models import Exam, Question
 
 
 def seed():
-    """Load the fixed data and return (person token, agent token)."""
+    """Load the fixed data and return (person access token, agent access token)."""
     call_command("seed_quiz", verbosity=0)
     return (
-        Token.objects.get(user__username="profe").key,
-        Token.objects.get(user__username="agente").key,
+        str(AccessToken.for_user(User.objects.get(username="profe"))),
+        str(AccessToken.for_user(User.objects.get(username="agente"))),
     )
 
 
 def reader_token():
     """A logged-in user that is neither staff nor in the agent group."""
     user, _ = User.objects.get_or_create(username="lector")
-    return Token.objects.get_or_create(user=user)[0].key
+    return str(AccessToken.for_user(user))
 
 
 def exam_id(title="Django · ORM"):

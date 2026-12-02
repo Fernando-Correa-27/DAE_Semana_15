@@ -49,10 +49,10 @@ class CorsMiddlewareTests(TestCase):
 
 
 class CorsConfigurationTests(TestCase):
-    def test_default_origin_is_the_vite_dev_server(self):
-        with patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("CORS_ALLOWED_ORIGINS", None)
-            self.assertEqual(_cors_allowed_origins(), [ALLOWED_ORIGIN])
+    def test_missing_origin_is_refused(self):
+        with patch.dict(os.environ, {"CORS_ALLOWED_ORIGINS": ""}):
+            with self.assertRaises(ImproperlyConfigured):
+                _cors_allowed_origins()
 
     def test_environment_can_list_several_exact_origins(self):
         with patch.dict(

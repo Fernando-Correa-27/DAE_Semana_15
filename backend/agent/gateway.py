@@ -99,7 +99,7 @@ def _valid_body(body: Any) -> str | None:
 
 def _send(http, method: str, url: str, token: str, *, params=None, body=None) -> tuple[int, Any]:
     response = http.request(method, url, params=params or None, json=body, timeout=10,
-                            headers={"Authorization": f"Token {token}", "Accept": "application/json"})
+                            headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
     try:
         data = response.json() if response.content else None
     except ValueError:

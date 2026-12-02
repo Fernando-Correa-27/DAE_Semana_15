@@ -29,7 +29,7 @@ class ExternalHttpClientTests(LiveServerTestCase):
         self.exam = exam_id()
         self.session = requests.Session()
         self.session.headers.update({
-            "Authorization": f"Token {self.person}",
+            "Authorization": f"Bearer {self.person}",
             "Accept": "application/json",
         })
 
@@ -154,7 +154,7 @@ class ExternalHttpClientTests(LiveServerTestCase):
     def test_the_agent_token_cannot_delete_over_http(self):
         """The role is decided by the SERVER even when the client is a well formed request."""
         agent_session = requests.Session()
-        agent_session.headers.update({"Authorization": f"Token {self.agent}", "Accept": "application/json"})
+        agent_session.headers.update({"Authorization": f"Bearer {self.agent}", "Accept": "application/json"})
         question = Question.objects.first()
         response = agent_session.delete(self.url(f"{QUESTIONS}{question.id}/"), timeout=10)
         self.assertEqual(response.status_code, 403)
@@ -167,12 +167,12 @@ class ExternalHttpClientTests(LiveServerTestCase):
         response = requests.get(self.url(EXAMS), headers={"Accept": "application/json"}, timeout=10)
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json()["detail"], "Las credenciales de autenticación no se proveyeron.")
-        self.assertIn("Token", response.headers.get("WWW-Authenticate", ""))
+        self.assertIn("Bearer", response.headers.get("WWW-Authenticate", ""))
 
     def test_with_a_wrong_token_the_listing_is_401(self):
         """An unknown key is a 401 too, never a 403 and never a 500."""
         response = requests.get(
-            self.url(EXAMS), headers={"Authorization": "Token nonsense", "Accept": "application/json"}, timeout=10
+            self.url(EXAMS), headers={"Authorization": "Bearer nonsense", "Accept": "application/json"}, timeout=10
         )
         self.assertEqual(response.status_code, 401)
 
@@ -190,4 +190,4 @@ class ExternalHttpClientTests(LiveServerTestCase):
         self.assertEqual(response.status_code, 200)
         schema = response.json()
         self.assertIn("/api/questions/", schema["paths"])
-        self.assertIn("tokenAuth", schema["components"]["securitySchemes"])
+        self.assertIn("jwtAuth", schema["components"]["securitySchemes"])

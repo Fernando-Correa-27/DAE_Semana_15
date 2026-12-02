@@ -2,8 +2,10 @@ from django.db.models import Count
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import filters, viewsets
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import IsAuthenticated
 
 from .models import Choice, Exam, Question
+from .permissions import AgentPermission
 from .serializers import ExamSerializer, OptionSerializer, QuestionSerializer
 from .services import QuizRuleError, validate_option_removal
 
@@ -34,6 +36,7 @@ def exam_filter_id(raw: str) -> int:
 
 
 class ExamViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated, AgentPermission]
     serializer_class = ExamSerializer
     queryset = Exam.objects.annotate(question_count=Count("questions")).order_by("id")
 
@@ -51,6 +54,7 @@ class ExamViewSet(viewsets.ModelViewSet):
     )
 )
 class QuestionViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated, AgentPermission]
     serializer_class = QuestionSerializer
     filter_backends = [filters.SearchFilter]
     search_fields = ["text"]
@@ -77,6 +81,8 @@ class QuestionViewSet(viewsets.ModelViewSet):
 )
 class OptionViewSet(viewsets.ModelViewSet):
     """Options as a resource of their own, next to the same options nested in a question."""
+
+    permission_classes = [IsAuthenticated, AgentPermission]
 
     serializer_class = OptionSerializer
     filter_backends = [filters.SearchFilter]

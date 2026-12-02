@@ -104,7 +104,7 @@ def call(method: str, path: str, env, *, params=None, body=None, dry_run=False) 
     try:
         response = requests.request(
             method, base + path, params=params, json=body, timeout=10,
-            headers={"Authorization": f"Token {token}", "Accept": "application/json"},
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
         )
     except requests.RequestException as exc:
         return Result(status=0, request=request, error=str(exc))

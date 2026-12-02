@@ -247,7 +247,7 @@ class OnePageSizeTests(WebTestCase):
     def test_the_api_pages_with_the_same_number(self):
         token, _ = helpers.seed()
         client = APIClient()
-        client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         results = client.get("/api/questions/").json()["results"]
         self.assertEqual(len(results), settings.PAGE_SIZE)
         self.assertEqual(settings.REST_FRAMEWORK["PAGE_SIZE"], settings.PAGE_SIZE)

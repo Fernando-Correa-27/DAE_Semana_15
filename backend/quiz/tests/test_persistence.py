@@ -32,7 +32,7 @@ class RejectedWritesTests(APITestCase):
 
     def setUp(self):
         self.person, _ = seed()
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.person}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.person}")
         self.exam = exam_id()
         # What the three tables hold before any rejected request.
         self.before = (Exam.objects.count(), Question.objects.count(), Choice.objects.count())
@@ -182,7 +182,7 @@ class CascadeDeleteTests(APITestCase):
 
     def setUp(self):
         self.person, _ = seed()
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.person}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.person}")
         # The fixed data of the lab: 2 exams, 8 questions, 32 options.
         self.counts = (2, 8, 32)
 

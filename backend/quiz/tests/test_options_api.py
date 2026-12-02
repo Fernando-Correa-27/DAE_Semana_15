@@ -30,7 +30,7 @@ NO_CORRECT = "necesita al menos una opción correcta"
 class OptionReadTests(APITestCase):
     def setUp(self):
         self.person, _ = seed()
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.person}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.person}")
         self.question = Question.objects.first()
 
     def test_options_are_listed_with_their_question(self):
@@ -88,7 +88,7 @@ class OptionReadTests(APITestCase):
 class OptionWriteTests(APITestCase):
     def setUp(self):
         self.person, _ = seed()
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.person}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.person}")
         self.question = Question.objects.first()
 
     def test_an_option_is_created_with_201(self):
@@ -150,7 +150,7 @@ class OptionInvariantTests(APITestCase):
 
     def setUp(self):
         self.person, self.agent = seed()
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.person}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.person}")
         self.question = Question.objects.first()
         self.correct = self.question.choices.get(is_correct=True)
         self.wrong = self.question.choices.filter(is_correct=False).first()
@@ -226,7 +226,7 @@ class OptionPermissionTests(APITestCase):
         self.wrong = self.question.choices.filter(is_correct=False).first()
 
     def as_agent(self):
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.agent}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.agent}")
 
     def test_an_agent_may_create_and_modify_an_option(self):
         self.as_agent()

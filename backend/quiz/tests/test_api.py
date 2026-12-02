@@ -10,14 +10,14 @@ from .helpers import exam_id, seed, valid_body
 class ApiTests(APITestCase):
     def setUp(self):
         self.person, self.agent = seed()
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.person}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.person}")
 
     def test_no_token_is_401(self):
         self.client.credentials()
         self.assertEqual(self.client.get("/api/exams/").status_code, 401)
 
     def test_a_wrong_token_is_401(self):
-        self.client.credentials(HTTP_AUTHORIZATION="Token nonsense")
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer nonsense")
         self.assertEqual(self.client.get("/api/exams/").status_code, 401)
 
     def test_exams_are_listed_with_their_question_count(self):
@@ -92,6 +92,6 @@ class ContractTests(APITestCase):
         }
         self.assertEqual(set(ALLOWED) - declared, set())
 
-    def test_the_contract_declares_token_authentication(self):
+    def test_the_contract_declares_jwt_authentication(self):
         schema = self.client.get("/api/schema/", {"format": "json"}).json()
-        self.assertIn("tokenAuth", schema["components"]["securitySchemes"])
+        self.assertIn("jwtAuth", schema["components"]["securitySchemes"])
